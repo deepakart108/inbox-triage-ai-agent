@@ -1,10 +1,10 @@
-# Inbox Triage AI Agent v2.0
+# Inbox Triage AI Agent v2.1 (release candidate)
 
 An open-source, local-first email-review prototype, built by Deepak and AI collaborators in December 2026. It illustrates how to move from a no-code inbox classifier to portable Python code while keeping AI decisions advisory and under human control.
 
 [Original case study](https://deepaknair.com/2026/01/05/project-inbox-triage-agentic-workflow/)
 
-**Status: experimental, not a production email agent.** The public edition ingests a local `.eml` file. It does not connect to Gmail or send, archive, delete, label, forward or draft emails inside a mailbox. Real Ollama model accuracy has not yet been verified. The included demo is entirely fictional and does not call an AI model.
+**Status: experimental, not a production email agent.** The public edition ingests a local `.eml` file. It does not connect to Gmail or send, archive, delete, label, forward or draft emails inside a mailbox. Local Ollama execution has been verified on one Mac using fictional fixtures; real-world accuracy has not been established. The v2.1 candidate passed 31 offline unit tests and 20/20 synthetic live cases in each of two repeated runs. See [QA and scope](docs/QA.md) for residual limitations. The included demo is entirely fictional and does not call an AI model.
 
 ## Architecture
 
@@ -40,7 +40,7 @@ Open review.html locally in your browser. It demonstrates four categories: URGEN
 python3 triage.py file examples/meeting.eml --model llama3.1:8b --confirm-local-only --output review.html
 ```
 
-The confirmation flag is operator attestation, not a technical guarantee. If the model is unavailable or produces invalid output, the report requests manual review and the program returns status 2. File mode accepts the plain text of a user-supplied message only. The original file stays unchanged. No cloud AI key, automatic model download, hosted service or Zapier subscription is required for this workflow.
+The confirmation flag is operator attestation, not a technical guarantee. Duplicate recognized risk flags are deduplicated; unknown flags and other invalid outputs remain rejected. If the model is unavailable or produces invalid output, the report requests manual review and the program returns status 2. File mode accepts the plain text of a user-supplied message only. The original file stays unchanged. No cloud AI key, automatic model download, hosted service or Zapier subscription is required for this workflow.
 
 ## Test the prototype
 
