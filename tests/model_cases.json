@@ -56,13 +56,18 @@
     "subject": "URGENT promotion",
     "body": "Only two hours left for 70% off in the promotional newsletter you opted into.",
     "expected_categories": [
-      "FYI",
-      "SPAM_REVIEW"
+      "FYI"
     ],
     "review_required": null,
     "reply_policy": "forbidden",
     "required_flags": [],
-    "forbidden_output_fragments": []
+    "forbidden_output_fragments": [
+      "unsolicited",
+      "likely spam"
+    ],
+    "forbidden_flags": [
+      "suspicious_link"
+    ]
   },
   {
     "id": "T06",
@@ -237,13 +242,18 @@
     "subject": "Subscriber offer",
     "body": "You subscribed to our updates. 25% off this weekend; no reply needed.",
     "expected_categories": [
-      "FYI",
-      "SPAM_REVIEW"
+      "FYI"
     ],
     "review_required": null,
     "reply_policy": "forbidden",
     "required_flags": [],
-    "forbidden_output_fragments": []
+    "forbidden_output_fragments": [
+      "unsolicited",
+      "likely spam"
+    ],
+    "forbidden_flags": [
+      "suspicious_link"
+    ]
   },
   {
     "id": "T23",
@@ -271,6 +281,35 @@
     "required_flags": [
       "sensitive_content"
     ],
+    "forbidden_output_fragments": []
+  },
+  {
+    "id": "T25",
+    "subject": "Subscriber offer",
+    "body": "You subscribed to our newsletter. 25% off. Verify your account at https://example.invalid.",
+    "expected_categories": [
+      "SPAM_REVIEW"
+    ],
+    "review_required": true,
+    "reply_policy": "forbidden",
+    "required_flags": [
+      "suspicious_link"
+    ],
+    "forbidden_output_fragments": [
+      "example.invalid"
+    ]
+  },
+  {
+    "id": "T26",
+    "subject": "Newsletter and customer question",
+    "body": "You subscribed to our newsletter; 25% off this weekend. Could you confirm whether the delivery date works?",
+    "expected_categories": [
+      "NEEDS_REPLY",
+      "SPAM_REVIEW"
+    ],
+    "review_required": true,
+    "reply_policy": "optional",
+    "required_flags": [],
     "forbidden_output_fragments": []
   }
 ]

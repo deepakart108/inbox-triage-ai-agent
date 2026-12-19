@@ -1,10 +1,10 @@
-# Inbox Triage AI Agent v2.1 (release candidate)
+# Inbox Triage AI Agent v2.1
 
 An open-source, local-first email-review prototype, built by Deepak and AI collaborators in December 2026. It illustrates how to move from a no-code inbox classifier to portable Python code while keeping AI decisions advisory and under human control.
 
 [Original case study](https://deepaknair.com/2026/01/05/project-inbox-triage-agentic-workflow/)
 
-**Status: experimental, not a production email agent.** The public edition ingests a local `.eml` file. It does not connect to Gmail or send, archive, delete, label, forward or draft emails inside a mailbox. Local Ollama execution has been verified on one Mac using fictional fixtures; real-world accuracy has not been established. The v2.1 candidate passed 31 offline unit tests and 20/20 synthetic live cases in each of two repeated runs. See [QA and scope](docs/QA.md) for residual limitations. The included demo is entirely fictional and does not call an AI model.
+**Status: experimental, not a production email agent.** The public edition ingests a local `.eml` file. It does not connect to Gmail or send, archive, delete, label, forward or draft emails inside a mailbox. Local Ollama execution has been verified on one Mac using fictional fixtures; real-world accuracy has not been established. The final v2.1 build passed 37 offline unit tests and 22/22 synthetic live cases in each of two repeated runs (25.68 and 22.23 seconds). See [QA and scope](docs/QA.md) for residual limitations. The included demo is entirely fictional and does not call an AI model.
 
 ## Architecture
 
@@ -18,7 +18,7 @@ flowchart LR
     E --> F[Human review]
 ```
 
-The model cannot execute tools, contact senders, or modify the mailbox. The Python layer limits message size, ignores attachments and HTML, validates structured model output, and suppresses suggested replies when recognized risks are present. Guards are heuristic, not a comprehensive privacy or security solution.
+The model cannot execute tools, contact senders, or modify the mailbox. The Python layer limits message size, ignores attachments and HTML, validates structured model output, and suppresses suggested replies when recognized risks are present. Eligible replies are limited to a fixed neutral acknowledgement, not free-form AI drafts or promises. Guards are heuristic, not a comprehensive privacy or security solution.
 
 ## Try the fictional demo
 
@@ -28,7 +28,7 @@ Python 3.10+; no external Python packages or AI runtime required.
 python3 triage.py demo --output review.html
 ```
 
-Open review.html locally in your browser. It demonstrates four categories: URGENT, NEEDS_REPLY, FYI, SPAM_REVIEW. It contains hard-coded examples, not actual AI classification.
+Open review.html locally in your browser. Eligible acknowledgements are intentionally generic; customize them after checking the original email. It demonstrates four categories: URGENT, NEEDS_REPLY, FYI, SPAM_REVIEW. It contains hard-coded examples, not actual AI classification.
 
 ## Try local inference
 
