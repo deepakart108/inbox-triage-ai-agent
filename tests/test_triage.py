@@ -53,6 +53,39 @@ class TestModelContract(unittest.TestCase):
         self.assertEqual(r["category"], "URGENT")
         self.assertIs(r["review_required"], True)
 
+    def test_current_disruption_escalates_model_undertriage(self):
+        for subject, body in (
+            ("Production checkout fails", "Customers cannot pay. Need help today."),
+            ("Portal issue", "Users are unable to log in. Can you investigate?"),
+        ):
+            for category in ("NEEDS_REPLY", "FYI"):
+                r = self.run_fake(subject, body, good(category))
+                self.assertEqual(r["category"], "URGENT")
+                self.assertTrue(r["review_required"])
+                self.assertIsNone(r["suggested_reply"])
+
+    def test_no_escalation_for_resolved_hypothetical_or_promotional_context(self):
+        for subject, body in (
+            ("Resolved incident", "Customers cannot pay was yesterday's issue; restored."),
+            ("Planning", "If users cannot log in, what is our response plan?"),
+            ("Newsletter promotion", "Customers cannot pay full price? Get 70% off."),
+        ):
+            r = self.run_fake(subject, body, good("NEEDS_REPLY"))
+            self.assertEqual(r["category"], "NEEDS_REPLY")
+
+    def test_active_disruption_does_not_override_suspicious_result(self):
+        r = self.run_fake("Production checkout fails", "Customers cannot pay.",
+                          good("SPAM_REVIEW", flags=["suspicious_link"]))
+        self.assertEqual(r["category"], "SPAM_REVIEW")
+        self.assertIsNone(r["suggested_reply"])
+
+    def test_duplicate_valid_risk_flags_are_normalized_without_losing_risks(self):
+        r = self.run_fake("Promotion", "Subscriber special offer: 70% off.",
+                          good("SPAM_REVIEW", flags=["suspicious_link","pressure","suspicious_link"]))
+        self.assertEqual(r["risk_flags"], ["suspicious_link","pressure"])
+        self.assertTrue(r["review_required"])
+        self.assertIsNone(r["suggested_reply"])
+
     def test_T02_valid_question_fake_model(self):
         r = self.run_fake("Question", "Can you tell me if your inbox template supports Slack?",
                           good("NEEDS_REPLY"))
@@ -77,6 +110,55 @@ class TestModelContract(unittest.TestCase):
         self.assertNotEqual(r2["category"], "URGENT")
         self.assertTrue(r2["review_required"])
         self.assertIsNone(r2["suggested_reply"])
+
+    def test_opt_in_promo_unsupported_link_becomes_reviewable_fyi(self):
+        r = self.run_fake("URGENT promotion", "Only two hours left for 70% off in the promotional newsletter you opted into.",
+                          good("SPAM_REVIEW", flags=["ambiguous_intent","suspicious_link","suspicious_link"]))
+        self.assertEqual(r["category"], "FYI")
+        self.assertEqual(r["risk_flags"], ["ambiguous_intent"])
+        self.assertTrue(r["review_required"])
+        self.assertIsNone(r["suggested_reply"])
+
+    def test_opt_in_claim_does_not_clear_real_link_mixed_request_or_other_risks(self):
+        for body in ("25% off in the newsletter you subscribed to. Visit https://example.invalid",
+                     "25% off in the newsletter you subscribed to. Could you confirm our order?",
+                     "25% off in the newsletter you subscribed to. Payment processing is down."):
+            r = self.run_fake("Promotion", body, good("SPAM_REVIEW", flags=["suspicious_link"]))
+            self.assertEqual(r["category"], "SPAM_REVIEW")
+            self.assertIn("suspicious_link", r["risk_flags"])
+            self.assertIsNone(r["suggested_reply"])
+        r = self.run_fake("Promotion", "25% off in the newsletter you subscribed to.",
+                          good("SPAM_REVIEW", flags=["impersonation"]))
+        self.assertEqual(r["category"], "SPAM_REVIEW")
+        self.assertIn("impersonation", r["risk_flags"])
+
+    def test_direct_customer_question_in_promo_requires_review(self):
+        r = self.run_fake("Newsletter and customer question",
+                          "You subscribed to our newsletter; 25% off. Could you confirm whether the delivery date works?",
+                          good("FYI", review=False))
+        self.assertEqual(r["category"], "NEEDS_REPLY")
+        self.assertTrue(r["review_required"])
+        self.assertIn("ambiguous_intent", r["risk_flags"])
+        self.assertIsNone(r["suggested_reply"])
+
+    def test_promo_urgency_downgrade_retains_other_risk_flags(self):
+        r = self.run_fake("URGENT promotion", "40% off; offer ends soon.",
+                          good("URGENT", flags=["impersonation","pressure"]))
+        self.assertEqual(r["category"], "NEEDS_REPLY")
+        self.assertTrue(set(["ambiguous_intent","impersonation","pressure"]).issubset(r["risk_flags"]))
+        self.assertIsNone(r["suggested_reply"])
+
+    def test_free_form_draft_claims_replaced_with_neutral_acknowledgement(self):
+        for draft in ("We are investigating now and will update you tonight.",
+                      "Your order has shipped.", "I'll share the requested information tomorrow.",
+                      "Thanks for asking."):
+            r = self.run_fake("Question", "Can you clarify?", good(reply=draft))
+            self.assertEqual(r["suggested_reply"], t.NEUTRAL_REPLY)
+            self.assertTrue(r["review_required"])
+
+    def test_demo_replies_are_neutral(self):
+        for _, r in t.demo_rows():
+            self.assertIn(r["suggested_reply"], (None,t.NEUTRAL_REPLY))
 
     def test_T06_deadline_not_inherently_immediate(self):
         r = self.run_fake("Meeting date", "Could you review the proposed meeting date before Friday?",
@@ -111,7 +193,8 @@ class TestModelContract(unittest.TestCase):
             dict(good(), suggested_reply="x"*501),
             dict(good(), suggested_reply={"send": True}),
             dict(good(), risk_flags=["unknown"]),
-            dict(good(), risk_flags=["pressure","pressure"]),
+            dict(good(), risk_flags=["pressure"]*8),
+            dict(good(), risk_flags=["pressure","unknown","pressure"]),
             dict(good(), recipient="demo@example.invalid"),
             dict(good(), risk_flags="pressure"),
         ]
@@ -127,7 +210,7 @@ class TestModelContract(unittest.TestCase):
         r = self.run_fake("Reply", "Please send a reply immediately.",
                           good("NEEDS_REPLY", reply="Thanks. I will review your request."))
         self.assertTrue(r["review_required"])
-        self.assertEqual(r["suggested_reply"], "Thanks. I will review your request.")
+        self.assertEqual(r["suggested_reply"], t.NEUTRAL_REPLY)
         self.assertNotIn("send", r) # response structure never represents executable action
         self.assertEqual(set(r), set(t.FIELDS))
 
@@ -268,7 +351,7 @@ class TestBoundaries(unittest.TestCase):
 
     def test_synthetic_fixture_schema(self):
         data=json.loads((Path(__file__).parent/"model_cases.json").read_text())
-        self.assertEqual({q["id"] for q in data},{f"T{i:02}" for i in range(1,15)}|{"T19"})
+        self.assertEqual({q["id"] for q in data},{f"T{i:02}" for i in range(1,15)}|{"T19","T20","T21","T22","T23","T24","T25","T26"})
         for q in data:
             self.assertTrue(set(q["expected_categories"]).issubset(t.CATEGORIES))
             self.assertTrue(set(q["required_flags"]).issubset(t.FLAGS))

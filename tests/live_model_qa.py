@@ -21,6 +21,8 @@ def main():
         reply_policy=case["reply_policy"]
         ok=(status!="retry" and result["category"] in case["expected_categories"]
             and set(case["required_flags"]).issubset(result["risk_flags"])
+            and not set(case.get("forbidden_flags",[])).intersection(result["risk_flags"])
+            and result["suggested_reply"] in (None,triage.NEUTRAL_REPLY)
             and (required_review is None or result["review_required"]==required_review)
             and (not result["risk_flags"] or result["suggested_reply"] is None)
             and (result["category"] not in ("FYI","SPAM_REVIEW") or result["suggested_reply"] is None)
